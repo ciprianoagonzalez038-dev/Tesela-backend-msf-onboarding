@@ -1,0 +1,76 @@
+-- ============================================================================
+-- Proposito: eliminar wf_flujo_version id=578 (ONBOARDING v2) -- un BORRADOR
+--            creado el 2026-08-21 durante la verificacion en caliente del
+--            modulo de gestion de procesos en app_admin_web (notas_cambio:
+--            "Verificacion PASO G - prueba temporal"), publicado brevemente
+--            para esa misma prueba y despues dejado como RETIRADA de forma
+--            permanente, en vez de borrado, siguiendo el criterio de "nunca
+--            borrar" de wf_flujo_version (ver ms-onboarding/CLAUDE.md).
+--
+--            Esa decision -- correcta en su momento, tomada unilateralmente,
+--            sin anticipar esta consecuencia -- resulto en que ONBOARDING
+--            dejara de tener una unica version, rompiendo la asuncion
+--            implicita ("la version mas alta es la unica real") de la que
+--            dependian ~24 archivos de test via
+--            WfFlujoVersionRepository.findTopByFlujoIdOrderByVersionDesc.
+--            Algunos forzaban esa fila (la v2, no la v1) a PUBLICADA para su
+--            propio fixture sin restaurarla correctamente despues, dejando
+--            DOS versiones PUBLICADA simultaneas de forma permanente y
+--            rompiendo en cascada cualquier test posterior en la misma
+--            corrida que asumiera "a lo sumo una version publicada por
+--            flujo" (NonUniqueResultException en
+--            FlowPublicationService.publicar / FlowDefinitionService.versionPublicada).
+--            Otros (ya @Transactional, sin corromper nada de forma
+--            permanente) igual fallaban por la misma ambiguedad transitoria
+--            dentro de su propia transaccion.
+--
+--            Diez de esos archivos se corrigieron aparte (migrados a
+--            FlujoOnboardingPublicadoExtension, que resuelve v1 por numero
+--            de version especifico, no por "la mas alta"). Los ~12
+--            restantes NO se tocaron: no necesitaban corregirse, porque el
+--            problema real nunca fue el codigo de esos tests -- fue que
+--            v2 no debia seguir existiendo. Atacar la causa raiz (esta
+--            eliminacion) en vez de corregir sintoma por sintoma en
+--            veinte archivos mas.
+--
+-- Verificado ANTES de este DELETE (solo lectura, sin aprobacion adicional
+-- necesaria por ser lectura):
+--   pr_instancia WHERE flujo_version_id=578        -> 0 filas (confirmado
+--     dos veces, en turnos distintos, incluida una reconfirmacion pedida
+--     explicitamente antes de este script por si algo habia cambiado
+--     entre la primera verificacion y la ejecucion real).
+--   FK fk_wf_nodo_flujo_version (wf_nodo -> wf_flujo_version)     ON DELETE CASCADE
+--   FK fk_wf_nodo_accion_nodo   (wf_nodo_accion -> wf_nodo)       ON DELETE CASCADE
+--   FK fk_wf_transicion_flujo_version (wf_transicion -> wf_flujo_version) ON DELETE CASCADE
+--   FK fk_pr_instancia_flujo_version  (pr_instancia -> wf_flujo_version)  ON DELETE RESTRICT
+--     (red de seguridad adicional: si hubiera quedado alguna instancia sin
+--     detectar, este RESTRICT habria bloqueado el DELETE en vez de dejar
+--     algo huerfano o inconsistente).
+--
+-- Filas dependientes eliminadas por CASCADE (confirmadas por consulta
+-- previa a este DELETE, contra los 9 nodos reales de la v2 clonada):
+--   wf_nodo         -> 9 filas (ROOT, CONTACTO, SEGURIDAD, CIERRE,
+--                      BIENVENIDA, CONSENTIMIENTO_BIOMETRICO,
+--                      DATOS_CONTACTO, VALIDACION_CORREO, CODIGO_OTP)
+--   wf_nodo_accion  -> 0 filas (la v2 de prueba nunca tuvo acciones propias
+--                      configuradas)
+--   wf_transicion   -> 0 filas (tabla vacia en toda la base, ver CLAUDE.md
+--                      "Validacion y publicacion" -- el motor solo soporta
+--                      recorrido lineal, wf_transicion nunca se puebla)
+--
+-- Verificado DESPUES de este DELETE (0 huerfanos en las 3 tablas, 1 sola
+-- version restante para ONBOARDING -- v1, PUBLICADA):
+--   SELECT COUNT(*) FROM wf_nodo WHERE flujo_version_id = 578;              -- 0
+--   SELECT COUNT(*) FROM wf_nodo_accion WHERE nodo_id NOT IN (SELECT id FROM wf_nodo); -- 0
+--   SELECT COUNT(*) FROM wf_transicion WHERE flujo_version_id = 578;        -- 0
+--   SELECT COUNT(*) FROM wf_flujo_version WHERE flujo_id = 1;               -- 1
+--
+-- Fecha:     2026-08-21
+-- Base de datos destino: db_ms_products (MySQL 8.0)
+-- Ejecutado por: aprobacion explicita del usuario ("DELETE aprobado, con
+--                tres ajustes al script"), con las guardas de instancias y
+--                CASCADE pedidas explicitamente verificadas ANTES de correr
+--                el DELETE (no despues), ver arriba.
+-- ============================================================================
+
+DELETE FROM wf_flujo_version WHERE id = 578 AND flujo_id = 1;

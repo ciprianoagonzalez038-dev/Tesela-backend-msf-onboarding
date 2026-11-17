@@ -1,0 +1,33 @@
+-- ============================================================================
+-- Proposito: eliminar la instancia 95a67810-6123-4cff-ac9c-f60f9ac0e190 (y sus
+--            filas dependientes via ON DELETE CASCADE) -- una instancia de
+--            prueba manual que quedo vencida (estado PENDIENTE/EN_PROCESO con
+--            expira_en en el pasado) en la base de desarrollo compartida
+--            db_ms_products, sin referencia_externa ni device_id reconocibles
+--            como propios de ninguna sesion de diagnostico documentada.
+--
+--            Rompia WorkflowEngineExpiracionTest.
+--            pasoAsincronoConExpiraEnVencidoPasaAFallidoConTimeoutYLaInstanciaSigueActiva
+--            (esperaba exactamente 1 fila vencida -- la que el propio test
+--            siembra -- y encontraba 2), porque ese test consultaba
+--            instancias vencidas sin acotar el universo a las suyas propias.
+--            Ver tambien sql/11_aislamiento_tests_base_compartida.sql (si
+--            existe) y CLAUDE.md, "Aislamiento de tests frente a la base
+--            compartida" -- la correccion de fondo es que ningun test vuelva
+--            a depender de que la base este "limpia".
+--
+-- Fecha:     2026-08-17
+-- Base de datos destino: db_ms_products (MySQL 8.0.45)
+-- Ejecutado por: aprobacion explicita del usuario ("LIMPIEZA APROBADA").
+--
+-- Filas dependientes eliminadas por CASCADE (definido en sql/04_tablas_pr.sql
+-- y sql/06_tabla_idempotencia.sql), confirmadas por consulta previa:
+--   pr_nodo_instancia   -> 2 filas
+--   pr_instancia_clave  -> 2 filas
+--   pr_evento_token     -> 1 fila
+--   pr_consentimiento   -> 0 filas
+--   pr_consolidacion    -> 0 filas
+--   pr_idempotencia     -> 0 filas
+-- ============================================================================
+
+DELETE FROM pr_instancia WHERE id = '95a67810-6123-4cff-ac9c-f60f9ac0e190';

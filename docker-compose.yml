@@ -1,0 +1,40 @@
+services:
+  ms-onboarding:
+    build:
+      context: ..
+      dockerfile: ms-onboarding/Dockerfile
+    image: ms-onboarding:latest
+    container_name: ms-onboarding
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8005:8005"
+      # Puerto de depuracion remota (JDWP) — ver .vscode/launch.json
+      # "Docker: Attach to ms-onboarding". suspend=n: la app arranca sin
+      # esperar a que se conecte un debugger.
+      - "127.0.0.1:5009:5009"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      # Trazas distribuidas (infra-tracing): usuario/clave de RabbitMQ, SIN default (van en .env; ver .env.example).
+      # Mismos valores que RABBIT_USERNAME / RABBIT_PASSWORD de infra-tracing/.env. El servicio no arranca sin ellos.
+      ZIPKIN_RABBIT_USERNAME: "${ZIPKIN_RABBIT_USERNAME:?Falta ZIPKIN_RABBIT_USERNAME: copia .env.example a .env (mismo valor que RABBIT_USERNAME de infra-tracing/.env)}"
+      ZIPKIN_RABBIT_PASSWORD: "${ZIPKIN_RABBIT_PASSWORD:?Falta ZIPKIN_RABBIT_PASSWORD: copia .env.example a .env (mismo valor que RABBIT_PASSWORD de infra-tracing/.env)}"
+      # Auditoria centralizada: usuario/clave propios (cagr_auditoria), distintos de los de arriba.
+      AUDITORIA_RABBIT_USERNAME: "${AUDITORIA_RABBIT_USERNAME:?Falta AUDITORIA_RABBIT_USERNAME: copia .env.example a .env (mismo valor que AUDITORIA_RABBIT_USERNAME de infra-tracing/.env)}"
+      AUDITORIA_RABBIT_PASSWORD: "${AUDITORIA_RABBIT_PASSWORD:?Falta AUDITORIA_RABBIT_PASSWORD: copia .env.example a .env (mismo valor que AUDITORIA_RABBIT_PASSWORD de infra-tracing/.env)}"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USERNAME: cagr_onboarding
+      DB_PASSWORD: "${DB_PASSWORD:?Falta DB_PASSWORD: copia .env.example a .env (mismo valor que DB_PASS_ONBOARDING de infra-db/.env)}"
+      JAVA_TOOL_OPTIONS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5009"
+    extra_hosts:
+      # host.docker.internal ya lo resuelve Docker Desktop (Windows/Mac) por
+      # defecto; esta entrada lo hace funcionar tambien en Docker Engine
+      # sobre Linux (soportado desde Docker 20.10 via el target especial
+      # "host-gateway").
+      - "host.docker.internal:host-gateway"
+    networks:
+      - cagr-net
+
+networks:
+  cagr-net:
+    external: true
